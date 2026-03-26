@@ -1,6 +1,6 @@
 # FindIt Campus
 
-A production-ready lost-and-found mobile application for campus communities. Built with Flutter (frontend) and Node.js/Express (backend) with PostgreSQL database, featuring polished UI, smooth animations, dark/light themes, and comprehensive features for posting, browsing, searching, chatting, and managing lost and found items.
+A production-ready lost-and-found mobile application for campus communities. Built with Flutter (frontend) and Node.js/Express (backend) with Convex database, featuring polished UI, smooth animations, dark/light themes, and comprehensive features for posting, browsing, searching, chatting, and managing lost and found items.
 
 ## 🌟 Features
 
@@ -60,7 +60,7 @@ findit_campus/
 **Backend:**
 - Node.js 18+
 - Express.js
-- PostgreSQL
+- Convex
 - JWT (Authentication)
 - bcrypt (Password hashing)
 - Multer (File uploads)
@@ -71,7 +71,8 @@ findit_campus/
 
 - Flutter SDK (3.10.8 or higher) - [Install Flutter](https://flutter.dev/docs/get-started/install)
 - Node.js (18+ recommended) - [Install Node.js](https://nodejs.org/)
-- PostgreSQL (14+ recommended) - [Install PostgreSQL](https://www.postgresql.org/download/)
+- Convex account/project - [Get started](https://www.convex.dev/)
+- (Optional, only for one-time migration) PostgreSQL (14+ recommended) - [Install PostgreSQL](https://www.postgresql.org/download/)
 - Git
 
 ### Backend Setup
@@ -86,30 +87,32 @@ findit_campus/
    npm install
    ```
 
-3. **Create PostgreSQL database:**
+3. **Initialize Convex and deploy functions/schema:**
    ```bash
-   psql -U postgres
-   CREATE DATABASE findit_campus;
-   \q
+   npx convex dev
    ```
+   Keep this running once to generate Convex server artifacts and create your deployment.
 
-4. **Import database schema:**
-   ```bash
-   psql -U postgres -d findit_campus -f sql/schema.sql
-   ```
-
-5. **Create `.env` file in backend directory:**
+4. **Create `.env` file in backend directory:**
    ```env
+   CONVEX_URL=https://your-deployment.convex.cloud
+   # Needed only if you are migrating existing data from PostgreSQL:
    DATABASE_URL=postgresql://postgres:your_password@localhost:5432/findit_campus
    JWT_SECRET=your_super_secret_jwt_key_change_this_in_production
    PORT=4000
    ```
 
-6. **Start the backend server:**
+5. **Start the backend server:**
    ```bash
    node src/server.js
    ```
    Server should start at `http://localhost:4000`
+
+6. **(Optional) Migrate existing PostgreSQL data into Convex:**
+   ```bash
+   npm run migrate:postgres-to-convex
+   ```
+   This script copies users, items, messages, ratings, and notifications using legacy UUID IDs.
 
 ### Frontend Setup
 
@@ -229,6 +232,8 @@ flutter run -d chrome --dart-define=API_BASE_URL=http://your-server-url:4000
 
 Edit `backend/.env`:
 ```env
+CONVEX_URL=https://your-deployment.convex.cloud
+# Optional for one-time migration only
 DATABASE_URL=postgresql://username:password@host:port/database
 ```
 

@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../services/api_client.dart';
 import 'notifications_repository.dart';
 
 final notificationRepositoryProvider = Provider<NotificationRepository>(
-  (ref) => NotificationRepository(),
+  (ref) => NotificationRepository(dio: ref.read(dioProvider)),
 );
 
 final notificationsProvider = FutureProvider<List<Map<String, dynamic>>>((ref) async {

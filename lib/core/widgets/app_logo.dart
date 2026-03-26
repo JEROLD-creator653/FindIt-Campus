@@ -7,6 +7,8 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final borderRadius = BorderRadius.circular(size * 0.34);
+
     return SizedBox(
       width: size,
       height: size,
@@ -18,33 +20,61 @@ class AppLogo extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF4B6FFF), Color(0xFF7C3AED)],
-                begin: Alignment.topLeft,
+                colors: [Color(0xFF0B3C5D), Color(0xFF00A8A8)],
+                begin: Alignment.topCenter,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(size * 0.3),
+              borderRadius: borderRadius,
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.2),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
+                  color: const Color(0xFF0B3C5D).withOpacity(0.35),
+                  blurRadius: size * 0.22,
+                  offset: Offset(0, size * 0.12),
                 ),
               ],
             ),
           ),
           Container(
-            width: size * 0.7,
-            height: size * 0.7,
+            width: size * 0.74,
+            height: size * 0.74,
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.15),
-              borderRadius: BorderRadius.circular(size * 0.25),
-              border: Border.all(color: Colors.white.withOpacity(0.25)),
+              color: Colors.white.withOpacity(0.12),
+              borderRadius: BorderRadius.circular(size * 0.26),
+              border: Border.all(
+                color: Colors.white.withOpacity(0.28),
+                width: size * 0.014,
+              ),
             ),
           ),
-          Icon(
-            Icons.location_on_rounded,
-            color: Colors.white,
-            size: size * 0.52,
+          Container(
+            width: size * 0.5,
+            height: size * 0.5,
+            decoration: const BoxDecoration(
+              color: Color(0xFFFFB347),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.location_on_rounded,
+              color: const Color(0xFF0B3C5D),
+              size: size * 0.31,
+            ),
+          ),
+          Positioned(
+            right: size * 0.1,
+            bottom: size * 0.1,
+            child: Container(
+              width: size * 0.26,
+              height: size * 0.26,
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.search_rounded,
+                color: const Color(0xFF0B3C5D),
+                size: size * 0.15,
+              ),
+            ),
           ),
         ],
       ),

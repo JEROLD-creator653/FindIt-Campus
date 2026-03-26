@@ -3,7 +3,7 @@ import multer from 'multer';
 import { v4 as uuidv4 } from 'uuid';
 
 import jwt from 'jsonwebtoken';
-import { query } from '../db.js';
+import { convexMutation, convexQuery } from '../convexClient.js';
 import { authMiddleware } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -20,14 +20,19 @@ router.post('/', authMiddleware, upload.single('image'), async (req, res) => {
     const id = uuidv4();
     const imageUrl = req.file ? `/${req.file.path.replaceAll('\\', '/')}` : '';
 
-    const result = await query(
-      `INSERT INTO items (id, title, description, category, status, image_url, location, date, user_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
-       RETURNING *`,
-      [id, title, description, category, status, imageUrl, location, date, req.user.id],
-    );
+    const created = await convexMutation('items:create', {
+      legacyId: id,
+      title,
+      description,
+      category,
+      status,
+      imageUrl,
+      location,
+      date,
+      userId: req.user.id,
+    });
 
-    return res.status(201).json(result.rows[0]);
+    return res.status(201).json(created);
   } catch (error) {
     return res.status(500).json({ message: 'Unable to create item' });
   }
@@ -62,65 +67,21 @@ router.get('/', async (req, res) => {
       }
     }
 
-    const filters = [];
-    const values = [];
-    let idx = 1;
+    const items = await convexQuery('items:list', {
+      status,
+      page: Number(page),
+      limit: Number(limit),
+      searchQuery,
+      category,
+      location,
+      dateFrom,
+      dateTo,
+      statusFilter,
+      mine: mine === 'true',
+      currentUserId: req.user?.id,
+    });
 
-    if (status) {
-      filters.push(`items.status = $${idx++}`);
-      values.push(status);
-    }
-
-    if (statusFilter) {
-      filters.push(`items.status = $${idx++}`);
-      values.push(statusFilter);
-    }
-
-    if (category) {
-      filters.push(`items.category ILIKE $${idx++}`);
-      values.push(category);
-    }
-
-    if (location) {
-      filters.push(`items.location ILIKE $${idx++}`);
-      values.push(`%${location}%`);
-    }
-
-    if (searchQuery) {
-      filters.push(`(items.title ILIKE $${idx++} OR items.description ILIKE $${idx++})`);
-      values.push(`%${searchQuery}%`, `%${searchQuery}%`);
-    }
-
-    if (dateFrom) {
-      filters.push(`items.date >= $${idx++}`);
-      values.push(dateFrom);
-    }
-
-    if (dateTo) {
-      filters.push(`items.date <= $${idx++}`);
-      values.push(dateTo);
-    }
-
-    if (mine === 'true') {
-      filters.push(`items.user_id = $${idx++}`);
-      values.push(req.user?.id ?? '');
-    }
-
-    const whereClause = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
-
-    const offset = (Number(page) - 1) * Number(limit);
-
-    const result = await query(
-      `SELECT items.*, users.name AS user_name, users.email AS user_email, users.phone AS user_phone
-       FROM items
-       JOIN users ON users.id = items.user_id
-       ${whereClause}
-       ORDER BY items.created_at DESC
-       LIMIT $${idx++} OFFSET $${idx++}`,
-      [...values, limit, offset],
-    );
-
-    return res.json(result.rows);
+    return res.json(items);
   } catch (error) {
     return res.status(500).json({ message: 'Unable to fetch items' });
   }
@@ -128,17 +89,11 @@ router.get('/', async (req, res) => {
 
 router.get('/:id', async (req, res) => {
   try {
-    const result = await query(
-      `SELECT items.*, users.name AS user_name, users.email AS user_email, users.phone AS user_phone
-       FROM items
-       JOIN users ON users.id = items.user_id
-       WHERE items.id = $1`,
-      [req.params.id],
-    );
-    if (result.rows.length === 0) {
+    const item = await convexQuery('items:getByLegacyId', { legacyId: req.params.id });
+    if (!item) {
       return res.status(404).json({ message: 'Item not found' });
     }
-    return res.json(result.rows[0]);
+    return res.json(item);
   } catch (error) {
     return res.status(500).json({ message: 'Unable to fetch item' });
   }
@@ -147,18 +102,20 @@ router.get('/:id', async (req, res) => {
 router.put('/:id', authMiddleware, async (req, res) => {
   try {
     const { title, description, category, status, location } = req.body;
-    const result = await query(
-      `UPDATE items
-       SET title = $1, description = $2, category = $3, status = $4, location = $5
-       WHERE id = $6 AND user_id = $7
-       RETURNING *`,
-      [title, description, category, status, location, req.params.id, req.user.id],
-    );
+    const updated = await convexMutation('items:updateByLegacyId', {
+      legacyId: req.params.id,
+      userId: req.user.id,
+      title,
+      description,
+      category,
+      status,
+      location,
+    });
 
-    if (result.rows.length === 0) {
+    if (!updated) {
       return res.status(404).json({ message: 'Item not found' });
     }
-    return res.json(result.rows[0]);
+    return res.json(updated);
   } catch (error) {
     return res.status(500).json({ message: 'Unable to update item' });
   }
@@ -166,8 +123,11 @@ router.put('/:id', authMiddleware, async (req, res) => {
 
 router.delete('/:id', authMiddleware, async (req, res) => {
   try {
-    const result = await query('DELETE FROM items WHERE id = $1 AND user_id = $2', [req.params.id, req.user.id]);
-    if (result.rowCount === 0) {
+    const deleted = await convexMutation('items:deleteByLegacyId', {
+      legacyId: req.params.id,
+      userId: req.user.id,
+    });
+    if (!deleted) {
       return res.status(404).json({ message: 'Item not found' });
     }
     return res.status(204).send();
@@ -178,17 +138,14 @@ router.delete('/:id', authMiddleware, async (req, res) => {
 
 router.patch('/:id/return', authMiddleware, async (req, res) => {
   try {
-    const result = await query(
-      `UPDATE items
-       SET status = 'RETURNED'
-       WHERE id = $1 AND user_id = $2
-       RETURNING *`,
-      [req.params.id, req.user.id],
-    );
-    if (result.rows.length === 0) {
+    const updated = await convexMutation('items:markReturned', {
+      legacyId: req.params.id,
+      userId: req.user.id,
+    });
+    if (!updated) {
       return res.status(404).json({ message: 'Item not found' });
     }
-    return res.json(result.rows[0]);
+    return res.json(updated);
   } catch (error) {
     return res.status(500).json({ message: 'Unable to mark returned' });
   }

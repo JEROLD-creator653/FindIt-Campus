@@ -1,6 +1,6 @@
 import express from 'express';
 import { v4 as uuidv4 } from 'uuid';
-import { pool, query } from '../db.js';
+import { convexMutation, convexQuery } from '../convexClient.js';
 import { authMiddleware } from '../middleware/auth.js';
 
 const router = express.Router();
@@ -8,20 +8,15 @@ const router = express.Router();
 // Get user notifications
 router.get('/', authMiddleware, async (req, res) => {
   try {
-    const userId = req.userId;
+    const userId = req.user.id;
     const { unread_only } = req.query;
 
-    let query = 'SELECT * FROM notifications WHERE user_id = $1';
-    const params = [userId];
+    const notifications = await convexQuery('notifications:listByUser', {
+      userId,
+      unreadOnly: unread_only === 'true',
+    });
 
-    if (unread_only === 'true') {
-      query += ' AND read = FALSE';
-    }
-
-    query += ' ORDER BY created_at DESC LIMIT 50';
-
-    const result = await pool.query(query, params);
-    res.json(result.rows);
+    res.json(notifications);
   } catch (error) {
     console.error('Error fetching notifications:', error);
     res.status(500).json({ error: 'Failed to fetch notifications' });
@@ -31,12 +26,9 @@ router.get('/', authMiddleware, async (req, res) => {
 // Get unread notification count
 router.get('/unread-count', authMiddleware, async (req, res) => {
   try {
-    const userId = req.userId;
-    const result = await pool.query(
-      'SELECT COUNT(*) as count FROM notifications WHERE user_id = $1 AND read = FALSE',
-      [userId]
-    );
-    res.json({ unreadCount: parseInt(result.rows[0].count) });
+    const userId = req.user.id;
+    const result = await convexQuery('notifications:unreadCount', { userId });
+    res.json(result);
   } catch (error) {
     console.error('Error fetching unread count:', error);
     res.status(500).json({ error: 'Failed to fetch unread count' });
@@ -47,7 +39,10 @@ router.get('/unread-count', authMiddleware, async (req, res) => {
 router.patch('/:notificationId/read', authMiddleware, async (req, res) => {
   try {
     const { notificationId } = req.params;
-    await pool.query('UPDATE notifications SET read = TRUE WHERE id = $1', [notificationId]);
+    await convexMutation('notifications:markAsRead', {
+      notificationId,
+      userId: req.user.id,
+    });
     res.json({ message: 'Notification marked as read' });
   } catch (error) {
     console.error('Error marking notification as read:', error);
@@ -58,8 +53,8 @@ router.patch('/:notificationId/read', authMiddleware, async (req, res) => {
 // Mark all notifications as read
 router.patch('/mark-all/read', authMiddleware, async (req, res) => {
   try {
-    const userId = req.userId;
-    await pool.query('UPDATE notifications SET read = TRUE WHERE user_id = $1 AND read = FALSE', [userId]);
+    const userId = req.user.id;
+    await convexMutation('notifications:markAllAsRead', { userId });
     res.json({ message: 'All notifications marked as read' });
   } catch (error) {
     console.error('Error marking all notifications as read:', error);
@@ -71,11 +66,13 @@ router.patch('/mark-all/read', authMiddleware, async (req, res) => {
 export async function createNotification(userId, title, message, type = 'info', itemId = null) {
   try {
     const notificationId = uuidv4();
-    await pool.query(
-      `INSERT INTO notifications (id, user_id, title, message, type, read)
-       VALUES ($1, $2, $3, $4, $5, FALSE)`,
-      [notificationId, userId, title, message, type]
-    );
+    await convexMutation('notifications:createNotification', {
+      legacyId: notificationId,
+      userId,
+      title,
+      message,
+      type,
+    });
     return notificationId;
   } catch (error) {
     console.error('Error creating notification:', error);
@@ -86,7 +83,10 @@ export async function createNotification(userId, title, message, type = 'info', 
 router.delete('/:notificationId', authMiddleware, async (req, res) => {
   try {
     const { notificationId } = req.params;
-    await pool.query('DELETE FROM notifications WHERE id = $1', [notificationId]);
+    await convexMutation('notifications:deleteByLegacyId', {
+      notificationId,
+      userId: req.user.id,
+    });
     res.json({ message: 'Notification deleted' });
   } catch (error) {
     console.error('Error deleting notification:', error);

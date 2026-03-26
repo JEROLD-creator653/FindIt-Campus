@@ -1,5 +1,7 @@
 import 'package:dio/dio.dart';
 
+import '../core/config.dart';
+
 class NotificationRepository {
   final Dio _dio;
 
@@ -7,7 +9,7 @@ class NotificationRepository {
       : _dio = dio ??
             Dio(
               BaseOptions(
-                baseUrl: 'http://localhost:4000',
+                baseUrl: AppConfig.apiBaseUrl,
                 connectTimeout: const Duration(seconds: 15),
                 receiveTimeout: const Duration(seconds: 20),
                 headers: {'Content-Type': 'application/json'},

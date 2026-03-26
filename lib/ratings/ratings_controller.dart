@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../services/api_client.dart';
 import 'ratings_repository.dart';
 
 final ratingRepositoryProvider = Provider<RatingRepository>(
-  (ref) => RatingRepository(),
+  (ref) => RatingRepository(dio: ref.read(dioProvider)),
 );
 
 final userRatingProvider = FutureProvider.family<Map<String, dynamic>, String>(

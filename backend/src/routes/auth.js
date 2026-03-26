@@ -3,7 +3,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { v4 as uuidv4 } from 'uuid';
 
-import { query } from '../db.js';
+import { convexMutation, convexQuery } from '../convexClient.js';
 
 const router = express.Router();
 
@@ -18,21 +18,22 @@ router.post('/register', async (req, res) => {
       return res.status(400).json({ message: 'Missing required fields' });
     }
 
-    const existing = await query('SELECT id FROM users WHERE LOWER(email) = $1', [normalizedEmail]);
-    if (existing.rows.length > 0) {
+    const existing = await convexQuery('users:getByEmail', { email: normalizedEmail });
+    if (existing) {
       return res.status(409).json({ message: 'Email already registered' });
     }
 
     const passwordHash = await bcrypt.hash(password, 10);
     const id = uuidv4();
 
-    const result = await query(
-      'INSERT INTO users (id, name, email, phone, password_hash) VALUES ($1, $2, $3, $4, $5) RETURNING id, name, email, phone',
-      [id, name.trim(), normalizedEmail, phone?.trim() ?? '', passwordHash],
-    );
-
-    const user = result.rows[0];
-    const token = jwt.sign({ id: user.id, email: user.email }, process.env.JWT_SECRET, {
+    const user = await convexMutation('users:create', {
+      legacyId: id,
+      name: name.trim(),
+      email: normalizedEmail,
+      phone: phone?.trim() ?? '',
+      passwordHash,
+    });
+    const token = jwt.sign({ id: user.legacyId, email: user.email }, process.env.JWT_SECRET, {
       expiresIn: '7d',
     });
 
@@ -54,13 +55,12 @@ router.post('/login', async (req, res) => {
       return res.status(400).json({ message: 'Missing credentials' });
     }
 
-    const result = await query('SELECT id, name, email, phone, password_hash FROM users WHERE LOWER(email) = $1', [normalizedEmail]);
-    if (result.rows.length === 0) {
+    const user = await convexQuery('users:getByEmail', { email: normalizedEmail });
+    if (!user) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
 
-    const user = result.rows[0];
-    const isValid = await bcrypt.compare(password, user.password_hash);
+    const isValid = await bcrypt.compare(password, user.passwordHash);
     if (!isValid) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
@@ -72,7 +72,7 @@ router.post('/login', async (req, res) => {
     return res.json({
       token,
       user: {
-        id: user.id,
+        id: user.legacyId,
         name: user.name,
         email: user.email,
         phone: user.phone,
