@@ -26,7 +26,16 @@ app.use(cors({
 app.use(express.json());
 
 const uploadDir = process.env.UPLOAD_DIR || 'uploads';
-app.use('/uploads', express.static(path.join(__dirname, '..', uploadDir)));
+const legacyUploadPath = path.join(__dirname, '..', 'uploads');
+const configuredUploadPath = path.join(__dirname, '..', uploadDir);
+
+app.use('/uploads', express.static(legacyUploadPath));
+if (configuredUploadPath !== legacyUploadPath) {
+  app.use('/uploads', express.static(configuredUploadPath));
+}
+if (process.env.VERCEL) {
+  app.use('/uploads', express.static('/tmp/uploads'));
+}
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok' });
@@ -44,7 +53,11 @@ app.use((err, req, res, next) => {
   res.status(500).json({ message: 'Unexpected server error' });
 });
 
-app.listen(port, () => {
-  // eslint-disable-next-line no-console
-  console.log(`Server running on port ${port}`);
-});
+if (!process.env.VERCEL) {
+  app.listen(port, () => {
+    // eslint-disable-next-line no-console
+    console.log(`Server running on port ${port}`);
+  });
+}
+
+export default app;

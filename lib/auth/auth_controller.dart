@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:dio/dio.dart';
 
 import '../models/user.dart';
 import '../services/secure_storage_service.dart';
@@ -62,9 +63,18 @@ class AuthController extends StateNotifier<AuthState> {
         isLoading: false,
       );
     } catch (error) {
+      String errorMsg = 'Invalid credentials. Please try again.';
+      if (error is DioException) {
+        final status = error.response?.statusCode;
+        if (status == 401) {
+          errorMsg = 'Invalid email or password.';
+        } else if (status == 500) {
+          errorMsg = 'Server error. Please try again in a moment.';
+        }
+      }
       state = state.copyWith(
         isLoading: false,
-        errorMessage: 'Invalid credentials. Please try again.',
+        errorMessage: errorMsg,
       );
     }
   }
@@ -91,10 +101,17 @@ class AuthController extends StateNotifier<AuthState> {
       );
     } catch (error) {
       String errorMsg = 'Unable to register. Please check your details.';
-      if (error.toString().contains('409') || error.toString().contains('already registered')) {
+      if (error is DioException) {
+        final status = error.response?.statusCode;
+        if (status == 409) {
+          errorMsg = 'Email already registered. Please login instead.';
+        } else if (status == 400) {
+          errorMsg = 'Please fill in all required fields.';
+        } else if (status == 500) {
+          errorMsg = 'Server error. Please try again in a moment.';
+        }
+      } else if (error.toString().contains('already registered')) {
         errorMsg = 'Email already registered. Please login instead.';
-      } else if (error.toString().contains('400') || error.toString().contains('Missing required')) {
-        errorMsg = 'Please fill in all required fields.';
       }
       state = state.copyWith(
         isLoading: false,

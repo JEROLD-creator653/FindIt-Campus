@@ -8,7 +8,8 @@ import { authMiddleware } from '../middleware/auth.js';
 
 const router = express.Router();
 
-const upload = multer({ dest: process.env.UPLOAD_DIR || 'uploads' });
+const uploadDir = process.env.VERCEL ? '/tmp/uploads' : (process.env.UPLOAD_DIR || 'uploads');
+const upload = multer({ dest: uploadDir });
 
 router.post('/', authMiddleware, upload.single('image'), async (req, res) => {
   try {
